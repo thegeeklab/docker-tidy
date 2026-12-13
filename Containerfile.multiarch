@@ -1,4 +1,4 @@
-FROM docker.io/library/python:3.14-alpine@sha256:3b0500378d9f0ed11b79634d633a65757fca197f927cbdbe06999ca3dadd7880
+FROM docker.io/library/python:3.14-alpine@sha256:fc403c2c50f4565c87acd31ec1c134cd3bbd7819a35f3018307515d7ed1f6c86
 
 LABEL maintainer="Robert Kaussow <mail@thegeeklab.de>"
 LABEL org.opencontainers.image.authors="Robert Kaussow <mail@thegeeklab.de>"
