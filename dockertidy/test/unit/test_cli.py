@@ -133,7 +133,7 @@ def test_cli_args_gc_options(mocker: MockFixture) -> None:
             "30d",
             "--dangling-volumes",
             "--exclude-image",
-            "myimage:latest",
+            "custom-image:latest",
             "--exclude-container-label",
             "keep=true",
             "--min-free-disk-space",
@@ -149,7 +149,7 @@ def test_cli_args_gc_options(mocker: MockFixture) -> None:
     assert args["gc.max_container_age"] == "7d"
     assert args["gc.max_image_age"] == "30d"
     assert args["gc.dangling_volumes"] is True
-    assert args["gc.exclude_images"] == ["myimage:latest"]
+    assert args["gc.exclude_images"] == ["custom-image:latest"]
     assert args["gc.exclude_container_labels"] == ["keep=true"]
     assert args["gc.min_free_disk_space"] == "10GB"
     assert args["gc.disk_path"] == "/custom/path"
@@ -239,6 +239,10 @@ def test_get_config_invalid_log_level(mocker: MockFixture, mock_config: dict[str
 def test_run_gc_command(mocker: MockFixture, mock_config: dict[str, Any]) -> None:
     """Test run method with gc command."""
     mocker.patch.object(cli.DockerTidy, "_cli_args", return_value={"command": "gc"})
+    mocker.patch.object(
+        GarbageCollector, "_get_docker_client", return_value=mocker.MagicMock()
+    )
+    mocker.patch.object(AutoStop, "_get_docker_client", return_value=mocker.MagicMock())
 
     mock_single_config = mocker.MagicMock()
     mock_single_config.config = mock_config
@@ -261,6 +265,10 @@ def test_run_gc_command(mocker: MockFixture, mock_config: dict[str, Any]) -> Non
 def test_run_stop_command(mocker: MockFixture, mock_config: dict[str, Any]) -> None:
     """Test run method with stop command."""
     mocker.patch.object(cli.DockerTidy, "_cli_args", return_value={"command": "stop"})
+    mocker.patch.object(
+        GarbageCollector, "_get_docker_client", return_value=mocker.MagicMock()
+    )
+    mocker.patch.object(AutoStop, "_get_docker_client", return_value=mocker.MagicMock())
 
     mock_single_config = mocker.MagicMock()
     mock_single_config.config = mock_config
@@ -283,6 +291,10 @@ def test_run_stop_command(mocker: MockFixture, mock_config: dict[str, Any]) -> N
 def test_run_no_command(mocker: MockFixture, mock_config: dict[str, Any]) -> None:
     """Test run method with no command."""
     mocker.patch.object(cli.DockerTidy, "_cli_args", return_value={"command": ""})
+    mocker.patch.object(
+        GarbageCollector, "_get_docker_client", return_value=mocker.MagicMock()
+    )
+    mocker.patch.object(AutoStop, "_get_docker_client", return_value=mocker.MagicMock())
 
     mock_single_config = mocker.MagicMock()
     mock_single_config.config = mock_config

@@ -10,7 +10,7 @@ from dateutil import tz
 @pytest.fixture
 def container() -> dict[str, Any]:
     return {
-        "Id": "abcdabcdabcdabcd",
+        "Id": "container_abc123def456789012345678",
         "Created": "2013-12-20T17:00:00Z",
         "Name": "/container_name",
         "State": {
@@ -25,7 +25,7 @@ def container() -> dict[str, Any]:
 def containers() -> list[dict[str, Any]]:
     return [
         {
-            "Id": "abcd",
+            "Id": "container_abc123",
             "Name": "one",
             "Created": "2014-01-01T01:01:01Z",
             "State": {
@@ -34,7 +34,7 @@ def containers() -> list[dict[str, Any]]:
             },
         },
         {
-            "Id": "abbb",
+            "Id": "container_def456",
             "Name": "two",
             "Created": "2014-01-01T01:01:01Z",
             "State": {
@@ -48,7 +48,7 @@ def containers() -> list[dict[str, Any]]:
 @pytest.fixture
 def image() -> dict[str, str]:
     return {
-        "Id": "abcdabcdabcdabcd",
+        "Id": "sha256:img1abc123def456789012345678",
         "Created": "2014-01-20T05:00:00Z",
     }
 
@@ -56,11 +56,11 @@ def image() -> dict[str, str]:
 @pytest.fixture
 def images() -> list[dict[str, list[str] | str]]:
     return [
-        {"RepoTags": ["<none>:<none>"], "Id": "2471708c19beabababab"},
-        {"RepoTags": ["<none>:<none>"], "Id": "babababababaabababab"},
-        {"RepoTags": ["user/one:latest", "user/one:abcd"]},
-        {"RepoTags": ["other-1:abcda"]},
-        {"RepoTags": ["other-2:abc45"]},
+        {"RepoTags": ["<none>:<none>"], "Id": "sha256:img1abc123def456789012345678"},
+        {"RepoTags": ["<none>:<none>"], "Id": "sha256:img2def456789012345678901234"},
+        {"RepoTags": ["user/one:latest", "user/one:abc123"]},
+        {"RepoTags": ["other-1:tag1"]},
+        {"RepoTags": ["other-2:tag2"]},
         {"RepoTags": ["new_image:latest", "new_image:123"]},
     ]
 

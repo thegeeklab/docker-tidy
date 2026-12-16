@@ -1,5 +1,4 @@
 """Test GarbageCollector class."""
-# cspell:ignore abcdabcdabcdabcd,babababababaabababab,abbb,abcda
 
 import datetime
 from collections import namedtuple
@@ -86,15 +85,15 @@ def test_cleanup_containers(
 ) -> None:
     client = mocker.create_autospec(docker.APIClient)
     client.containers.return_value = [
-        {"Id": "abcd"},
-        {"Id": "abbb"},
+        {"Id": "container_abc123"},
+        {"Id": "container_def456"},
     ]
     client.inspect_container.side_effect = iter(containers)
 
     gc.config.config["gc"]["max_container_age"] = "0day"
     gc.docker = client
     gc.cleanup_containers()
-    client.remove_container.assert_called_once_with(container="abcd", v=True)
+    client.remove_container.assert_called_once_with(container="container_abc123", v=True)
 
 
 def test_filter_excluded_containers(gc: garbage_collector.GarbageCollector) -> None:
@@ -129,8 +128,8 @@ def test_cleanup_images(
     client = mocker.create_autospec(docker.APIClient)
     client._version = "1.21"
     client.images.return_value = images = [
-        {"Id": "abcd"},
-        {"Id": "abbb"},
+        {"Id": "container_abc123"},
+        {"Id": "container_def456"},
     ]
     client.inspect_image.side_effect = iter(containers)
 
@@ -166,12 +165,13 @@ def test_filter_images_in_use(
     image_tags_in_use = {
         "user/one:latest",
         "user/foo:latest",
-        "other-2:abc45",
-        "2471708c19be:latest",
+        "other-2:tag2",
+        "sha256:img1abc123:latest",
     }
     expected = [
-        {"RepoTags": ["<none>:<none>"], "Id": "babababababaabababab"},
-        {"RepoTags": ["other-1:abcda"]},
+        {"RepoTags": ["<none>:<none>"], "Id": "sha256:img1abc123def456789012345678"},
+        {"RepoTags": ["<none>:<none>"], "Id": "sha256:img2def456789012345678901234"},
+        {"RepoTags": ["other-1:tag1"]},
         {"RepoTags": ["new_image:latest", "new_image:123"]},
     ]
 
@@ -185,8 +185,8 @@ def test_filter_images_in_use_by_id(
     client = mocker.create_autospec(docker.APIClient)
     client.api_version = "1.21"
     client.containers.return_value = [
-        {"Id": "abcd", "ImageID": "1"},
-        {"Id": "abbb", "ImageID": "2"},
+        {"Id": "container_abc123", "ImageID": "1"},
+        {"Id": "container_def456", "ImageID": "2"},
     ]
 
     client.inspect_container.side_effect = iter(containers)
@@ -218,12 +218,12 @@ def test_filter_excluded_images(
     exclude_set = {
         "user/one:latest",
         "user/foo:latest",
-        "other-2:abc45",
+        "other-2:tag2",
     }
     expected = [
-        {"RepoTags": ["<none>:<none>"], "Id": "2471708c19beabababab"},
-        {"RepoTags": ["<none>:<none>"], "Id": "babababababaabababab"},
-        {"RepoTags": ["other-1:abcda"]},
+        {"RepoTags": ["<none>:<none>"], "Id": "sha256:img1abc123def456789012345678"},
+        {"RepoTags": ["<none>:<none>"], "Id": "sha256:img2def456789012345678901234"},
+        {"RepoTags": ["other-1:tag1"]},
         {"RepoTags": ["new_image:latest", "new_image:123"]},
     ]
 
@@ -237,12 +237,12 @@ def test_filter_excluded_images_advanced(
     exclude_set = {
         "user/one:*",
         "new_*:123",
-        "other-1:abc*",
+        "other-1:tag*",
     }
     expected = [
-        {"RepoTags": ["<none>:<none>"], "Id": "2471708c19beabababab"},
-        {"RepoTags": ["<none>:<none>"], "Id": "babababababaabababab"},
-        {"RepoTags": ["other-2:abc45"]},
+        {"RepoTags": ["<none>:<none>"], "Id": "sha256:img1abc123def456789012345678"},
+        {"RepoTags": ["<none>:<none>"], "Id": "sha256:img2def456789012345678901234"},
+        {"RepoTags": ["other-2:tag2"]},
     ]
 
     actual = gc._filter_excluded_images(images, exclude_set)
@@ -268,7 +268,7 @@ def test_remove_image_no_tags(
     now: datetime.datetime,
 ) -> None:
     client = mocker.create_autospec(docker.APIClient)
-    image_id = "abcd"
+    image_id = "sha256:img1abc123def456789012345678"
     image_summary = {"Id": image_id}
     client.inspect_image.return_value = image
 
@@ -284,7 +284,7 @@ def test_remove_image_new_image_not_removed(
     later_time: datetime.datetime,
 ) -> None:
     client = mocker.create_autospec(docker.APIClient)
-    image_id = "abcd"
+    image_id = "sha256:img1abc123def456789012345678"
     image_summary = {"Id": image_id}
     client.inspect_image.return_value = image
 
@@ -300,7 +300,7 @@ def test_remove_image_with_tags(
     now: datetime.datetime,
 ) -> None:
     client = mocker.create_autospec(docker.APIClient)
-    image_id = "abcd"
+    image_id = "sha256:img1abc123def456789012345678"
     repo_tags = ["user/one:latest", "user/one:12345"]
     image_summary = {"Id": image_id, "RepoTags": repo_tags}
     client.inspect_image.return_value = image
@@ -312,9 +312,9 @@ def test_remove_image_with_tags(
 
 def test_api_call_success(mocker: MockFixture, gc: garbage_collector.GarbageCollector) -> None:
     func = mocker.Mock()
-    container = "abcd"
+    container = "container_abc123def456"
     result = gc._api_call(func, container=container)
-    func.assert_called_once_with(container="abcd")
+    func.assert_called_once_with(container="container_abc123def456")
 
     assert result == func.return_value
 
@@ -323,13 +323,14 @@ def test_api_call_with_timeout(
     mocker: MockFixture, gc: garbage_collector.GarbageCollector
 ) -> None:
     func = mocker.Mock(side_effect=requests.exceptions.ReadTimeout("msg"), __name__="remove_image")
-    image = "abcd"
+    image = "sha256:img1abc123def456789012345678"
 
     mock_log = mocker.patch.object(gc, "logger", autospec=True)
     gc._api_call(func, image=image)
 
-    func.assert_called_once_with(image="abcd")
-    mock_log.warning.assert_called_once_with("Failed to call remove_image " + "image=abcd msg")
+    func.assert_called_once_with(image="sha256:img1abc123def456789012345678")
+    expected_msg = "Failed to call remove_image " + "image=sha256:img1abc123def456789012345678 msg"
+    mock_log.warning.assert_called_once_with(expected_msg)
 
 
 def test_api_call_with_api_error(
@@ -343,15 +344,17 @@ def test_api_call_with_api_error(
         ),
         __name__="remove_image",
     )
-    image = "abcd"
+    image = "sha256:img1abc123def456789012345678"
 
     mock_log = mocker.patch.object(gc, "logger", autospec=True)
     gc._api_call(func, image=image)
 
-    func.assert_called_once_with(image="abcd")
-    mock_log.warning.assert_called_once_with(
-        'Error calling remove_image image=abcd 409 Client Error for dummy: Conflict ("failed")'
+    func.assert_called_once_with(image="sha256:img1abc123def456789012345678")
+    expected_msg = (
+        "Error calling remove_image image=sha256:img1abc123def456789012345678 "
+        '409 Client Error for dummy: Conflict ("failed")'
     )
+    mock_log.warning.assert_called_once_with(expected_msg)
 
 
 def test_get_all_containers(mocker: MockFixture, gc: garbage_collector.GarbageCollector) -> None:
