@@ -1,5 +1,4 @@
 """Global pytest fixtures."""
-# cspell:ignore abcdabcdabcdabcd,babababababaabababab,abbb,abcda
 
 import datetime
 from typing import Any
@@ -18,12 +17,12 @@ def container() -> dict[str, Any]:
             "Running": False,
             "FinishedAt": "2014-01-01T17:30:00Z",
             "StartedAt": "2014-01-01T17:01:00Z",
-        }
+        },
     }
 
 
 @pytest.fixture
-def containers()-> list[dict[str, Any]]:
+def containers() -> list[dict[str, Any]]:
     return [
         {
             "Id": "abcd",
@@ -55,28 +54,14 @@ def image() -> dict[str, str]:
 
 
 @pytest.fixture
-def images()-> list[dict[str, list[str]|str]]:
+def images() -> list[dict[str, list[str] | str]]:
     return [
-        {
-            "RepoTags": ["<none>:<none>"],
-            "Id": "2471708c19beabababab"
-        },
-        {
-            "RepoTags": ["<none>:<none>"],
-            "Id": "babababababaabababab"
-        },
-        {
-            "RepoTags": ["user/one:latest", "user/one:abcd"]
-        },
-        {
-            "RepoTags": ["other-1:abcda"]
-        },
-        {
-            "RepoTags": ["other-2:abc45"]
-        },
-        {
-            "RepoTags": ["new_image:latest", "new_image:123"]
-        },
+        {"RepoTags": ["<none>:<none>"], "Id": "2471708c19beabababab"},
+        {"RepoTags": ["<none>:<none>"], "Id": "babababababaabababab"},
+        {"RepoTags": ["user/one:latest", "user/one:abcd"]},
+        {"RepoTags": ["other-1:abcda"]},
+        {"RepoTags": ["other-2:abc45"]},
+        {"RepoTags": ["new_image:latest", "new_image:123"]},
     ]
 
 
