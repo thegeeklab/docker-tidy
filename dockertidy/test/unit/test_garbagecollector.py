@@ -1,23 +1,18 @@
 """Test GarbageCollector class."""
-# cspell:ignore abcdabcdabcdabcd,babababababaabababab,abbb,abcda
 
 import datetime
 from collections import namedtuple
+from typing import Any
 
 import docker
 import pytest
 import requests
+from pytest_mock import MockFixture
 
 from dockertidy import garbage_collector
 from dockertidy.garbage_collector import parse_disk_size
-from pytest_mock import MockFixture
-from typing import Any
 
 DiskUsage = namedtuple("DiskUsage", ["total", "used", "free"])
-
-pytest_plugins = [
-    "dockertidy.test.fixtures.fixtures",
-]
 
 
 @pytest.fixture
@@ -25,92 +20,89 @@ def gc(mocker: MockFixture) -> garbage_collector.GarbageCollector:
     mocker.patch.object(
         garbage_collector.GarbageCollector,
         "_get_docker_client",
-        return_value=mocker.create_autospec(docker.APIClient)
+        return_value=mocker.create_autospec(docker.APIClient),
     )
 
-    gc = garbage_collector.GarbageCollector()
-    return gc
+    return garbage_collector.GarbageCollector()
 
 
-def test_is_running(gc: garbage_collector.GarbageCollector, container: dict[str, Any], now: datetime.datetime) -> None:
+def test_is_running(
+    gc: garbage_collector.GarbageCollector, container: dict[str, Any], now: datetime.datetime
+) -> None:
     container["State"]["Running"] = True
 
     assert not gc._should_remove_container(container, now)
 
 
-def test_is_ghost(gc: garbage_collector.GarbageCollector, container: dict[str, Any], now: datetime.datetime) -> None:
+def test_is_ghost(
+    gc: garbage_collector.GarbageCollector, container: dict[str, Any], now: datetime.datetime
+) -> None:
     container["State"]["Ghost"] = True
 
     assert gc._should_remove_container(container, now)
 
 
-def test_old_never_run(gc: garbage_collector.GarbageCollector, container: dict[str, Any], now: datetime.datetime, earlier_time: datetime.datetime) -> None:
+def test_old_never_run(
+    gc: garbage_collector.GarbageCollector,
+    container: dict[str, Any],
+    now: datetime.datetime,
+    earlier_time: datetime.datetime,
+) -> None:
     container["Created"] = str(earlier_time)
     container["State"]["FinishedAt"] = gc.YEAR_ZERO
 
     assert gc._should_remove_container(container, now)
 
 
-def test_not_old_never_run(gc: garbage_collector.GarbageCollector, container: dict[str, Any], now: datetime.datetime, earlier_time: datetime.datetime) -> None:
+def test_not_old_never_run(
+    gc: garbage_collector.GarbageCollector,
+    container: dict[str, Any],
+    now: datetime.datetime,
+    earlier_time: datetime.datetime,
+) -> None:
     container["Created"] = str(now)
     container["State"]["FinishedAt"] = gc.YEAR_ZERO
 
     assert not gc._should_remove_container(container, now)
 
 
-def test_old_stopped(gc: garbage_collector.GarbageCollector, container: dict[str, Any], now: datetime.datetime) -> None:
+def test_old_stopped(
+    gc: garbage_collector.GarbageCollector, container: dict[str, Any], now: datetime.datetime
+) -> None:
     assert gc._should_remove_container(container, now)
 
 
-def test_not_old(gc: garbage_collector.GarbageCollector, container: dict[str, Any], now: datetime.datetime) -> None:
+def test_not_old(
+    gc: garbage_collector.GarbageCollector, container: dict[str, Any], now: datetime.datetime
+) -> None:
     container["State"]["FinishedAt"] = "2014-01-21T00:00:00Z"
 
     assert not gc._should_remove_container(container, now)
 
 
-def test_cleanup_containers(gc: garbage_collector.GarbageCollector, mocker: MockFixture, containers: list[dict[str, Any]]) -> None:
+def test_cleanup_containers(
+    gc: garbage_collector.GarbageCollector, mocker: MockFixture, containers: list[dict[str, Any]]
+) -> None:
     client = mocker.create_autospec(docker.APIClient)
     client.containers.return_value = [
-        {
-            "Id": "abcd"
-        },
-        {
-            "Id": "abbb"
-        },
+        {"Id": "container_abc123"},
+        {"Id": "container_def456"},
     ]
     client.inspect_container.side_effect = iter(containers)
 
     gc.config.config["gc"]["max_container_age"] = "0day"
     gc.docker = client
     gc.cleanup_containers()
-    client.remove_container.assert_called_once_with(container="abcd", v=True)
+    client.remove_container.assert_called_once_with(container="container_abc123", v=True)
 
 
 def test_filter_excluded_containers(gc: garbage_collector.GarbageCollector) -> None:
     containers: list[dict[str, Any]] = [
-        {
-            "Labels": {
-                "toot": ""
-            }
-        },
-        {
-            "Labels": {
-                "too": "lol"
-            }
-        },
-        {
-            "Labels": {
-                "toots": "lol"
-            }
-        },
-        {
-            "Labels": {
-                "foo": "bar"
-            }
-        },
-        {
-            "Labels": None
-        },
+        {"Labels": {"toot": ""}},
+        {"Labels": {"too": "lol"}},
+        {"Labels": {"toots": "lol"}},
+        {"Labels": {"foo": "bar"}},
+        {"Labels": None},
     ]
 
     result = gc._filter_excluded_containers(containers)
@@ -130,16 +122,14 @@ def test_filter_excluded_containers(gc: garbage_collector.GarbageCollector) -> N
     assert [containers[0], containers[3], containers[4]] == list(result)
 
 
-def test_cleanup_images(mocker: MockFixture, gc: garbage_collector.GarbageCollector, containers: list[dict[str, Any]]) -> None:
+def test_cleanup_images(
+    mocker: MockFixture, gc: garbage_collector.GarbageCollector, containers: list[dict[str, Any]]
+) -> None:
     client = mocker.create_autospec(docker.APIClient)
     client._version = "1.21"
     client.images.return_value = images = [
-        {
-            "Id": "abcd"
-        },
-        {
-            "Id": "abbb"
-        },
+        {"Id": "container_abc123"},
+        {"Id": "container_def456"},
     ]
     client.inspect_image.side_effect = iter(containers)
 
@@ -155,18 +145,8 @@ def test_cleanup_volumes(mocker: MockFixture, gc: garbage_collector.GarbageColle
     client = mocker.create_autospec(docker.APIClient)
     client.volumes.return_value = volumes = {
         "Volumes": [
-            {
-                "Mountpoint": "unused",
-                "Labels": None,
-                "Driver": "unused",
-                "Name": u"one"
-            },
-            {
-                "Mountpoint": "unused",
-                "Labels": None,
-                "Driver": "unused",
-                "Name": u"two"
-            },
+            {"Mountpoint": "unused", "Labels": None, "Driver": "unused", "Name": "one"},
+            {"Mountpoint": "unused", "Labels": None, "Driver": "unused", "Name": "two"},
         ],
         "Warnings": None,
     }
@@ -179,75 +159,49 @@ def test_cleanup_volumes(mocker: MockFixture, gc: garbage_collector.GarbageColle
     ]
 
 
-def test_filter_images_in_use(gc: garbage_collector.GarbageCollector, images: list[dict[str, list[str]|str]]) -> None:
-    image_tags_in_use = set([
+def test_filter_images_in_use(
+    gc: garbage_collector.GarbageCollector, images: list[dict[str, list[str] | str]]
+) -> None:
+    image_tags_in_use = {
         "user/one:latest",
         "user/foo:latest",
-        "other-2:abc45",
-        "2471708c19be:latest",
-    ])
+        "other-2:tag2",
+        "sha256:img1abc123:latest",
+    }
     expected = [
-        {
-            "RepoTags": ["<none>:<none>"],
-            "Id": "babababababaabababab"
-        },
-        {
-            "RepoTags": ["other-1:abcda"]
-        },
-        {
-            "RepoTags": ["new_image:latest", "new_image:123"]
-        },
+        {"RepoTags": ["<none>:<none>"], "Id": "sha256:img1abc123def456789012345678"},
+        {"RepoTags": ["<none>:<none>"], "Id": "sha256:img2def456789012345678901234"},
+        {"RepoTags": ["other-1:tag1"]},
+        {"RepoTags": ["new_image:latest", "new_image:123"]},
     ]
 
     actual = gc._filter_images_in_use(images, image_tags_in_use)
     assert list(actual) == expected
 
 
-def test_filter_images_in_use_by_id(mocker: MockFixture, gc: garbage_collector.GarbageCollector, containers: list[dict[str, Any]]) -> None:
+def test_filter_images_in_use_by_id(
+    mocker: MockFixture, gc: garbage_collector.GarbageCollector, containers: list[dict[str, Any]]
+) -> None:
     client = mocker.create_autospec(docker.APIClient)
     client.api_version = "1.21"
     client.containers.return_value = [
-        {
-            "Id": "abcd",
-            "ImageID": "1"
-        },
-        {
-            "Id": "abbb",
-            "ImageID": "2"
-        },
+        {"Id": "container_abc123", "ImageID": "1"},
+        {"Id": "container_def456", "ImageID": "2"},
     ]
 
     client.inspect_container.side_effect = iter(containers)
     client.images.return_value = [
-        {
-            "Id": "1",
-            "Created": "2014-01-01T01:01:01Z"
-        },
-        {
-            "Id": "2",
-            "Created": "2014-01-01T01:01:01Z"
-        },
-        {
-            "Id": "3",
-            "Created": "2014-01-01T01:01:01Z"
-        },
-        {
-            "Id": "4",
-            "Created": "2014-01-01T01:01:01Z"
-        },
-        {
-            "Id": "5",
-            "Created": "2014-01-01T01:01:01Z"
-        },
-        {
-            "Id": "6",
-            "Created": "2014-01-01T01:01:01Z"
-        },
+        {"Id": "1", "Created": "2014-01-01T01:01:01Z"},
+        {"Id": "2", "Created": "2014-01-01T01:01:01Z"},
+        {"Id": "3", "Created": "2014-01-01T01:01:01Z"},
+        {"Id": "4", "Created": "2014-01-01T01:01:01Z"},
+        {"Id": "5", "Created": "2014-01-01T01:01:01Z"},
+        {"Id": "6", "Created": "2014-01-01T01:01:01Z"},
     ]
 
     client.inspect_image.side_effect = lambda image: {
         "Id": image,
-        "Created": "2014-01-01T01:01:01Z"
+        "Created": "2014-01-01T01:01:01Z",
     }
 
     gc.docker = client
@@ -258,68 +212,63 @@ def test_filter_images_in_use_by_id(mocker: MockFixture, gc: garbage_collector.G
     ]
 
 
-def test_filter_excluded_images(gc: garbage_collector.GarbageCollector, images: list[dict[str, list[str]|str]]) -> None:
-    exclude_set = set([
+def test_filter_excluded_images(
+    gc: garbage_collector.GarbageCollector, images: list[dict[str, list[str] | str]]
+) -> None:
+    exclude_set = {
         "user/one:latest",
         "user/foo:latest",
-        "other-2:abc45",
-    ])
+        "other-2:tag2",
+    }
     expected = [
-        {
-            "RepoTags": ["<none>:<none>"],
-            "Id": "2471708c19beabababab"
-        },
-        {
-            "RepoTags": ["<none>:<none>"],
-            "Id": "babababababaabababab"
-        },
-        {
-            "RepoTags": ["other-1:abcda"]
-        },
-        {
-            "RepoTags": ["new_image:latest", "new_image:123"]
-        },
+        {"RepoTags": ["<none>:<none>"], "Id": "sha256:img1abc123def456789012345678"},
+        {"RepoTags": ["<none>:<none>"], "Id": "sha256:img2def456789012345678901234"},
+        {"RepoTags": ["other-1:tag1"]},
+        {"RepoTags": ["new_image:latest", "new_image:123"]},
     ]
 
     actual = gc._filter_excluded_images(images, exclude_set)
     assert list(actual) == expected
 
 
-def test_filter_excluded_images_advanced(gc: garbage_collector.GarbageCollector, images: list[dict[str, list[str]|str]]) -> None:
-    exclude_set = set([
+def test_filter_excluded_images_advanced(
+    gc: garbage_collector.GarbageCollector, images: list[dict[str, list[str] | str]]
+) -> None:
+    exclude_set = {
         "user/one:*",
         "new_*:123",
-        "other-1:abc*",
-    ])
+        "other-1:tag*",
+    }
     expected = [
-        {
-            "RepoTags": ["<none>:<none>"],
-            "Id": "2471708c19beabababab"
-        },
-        {
-            "RepoTags": ["<none>:<none>"],
-            "Id": "babababababaabababab"
-        },
-        {
-            "RepoTags": ["other-2:abc45"]
-        },
+        {"RepoTags": ["<none>:<none>"], "Id": "sha256:img1abc123def456789012345678"},
+        {"RepoTags": ["<none>:<none>"], "Id": "sha256:img2def456789012345678901234"},
+        {"RepoTags": ["other-2:tag2"]},
     ]
 
     actual = gc._filter_excluded_images(images, exclude_set)
     assert list(actual) == expected
 
 
-def test_is_image_old(gc: garbage_collector.GarbageCollector, image: dict[str, str], now: datetime.datetime) -> None:
+def test_is_image_old(
+    gc: garbage_collector.GarbageCollector, image: dict[str, str], now: datetime.datetime
+) -> None:
     assert gc._is_image_old(image, now)
 
 
-def test_is_image_old_false(gc: garbage_collector.GarbageCollector, image: dict[str, str], later_time: datetime.datetime) -> None:
+def test_is_image_old_false(
+    gc: garbage_collector.GarbageCollector, image: dict[str, str], later_time: datetime.datetime
+) -> None:
     assert not gc._is_image_old(image, later_time)
 
 
-def test_remove_image_no_tags(mocker: MockFixture, gc: garbage_collector.GarbageCollector, image: dict[str, str], now: datetime.datetime) -> None:
+def test_remove_image_no_tags(
+    mocker: MockFixture,
+    gc: garbage_collector.GarbageCollector,
+    image: dict[str, str],
+    now: datetime.datetime,
+) -> None:
     client = mocker.create_autospec(docker.APIClient)
-    image_id = "abcd"
+    image_id = "sha256:img1abc123def456789012345678"
     image_summary = {"Id": image_id}
     client.inspect_image.return_value = image
 
@@ -328,9 +277,14 @@ def test_remove_image_no_tags(mocker: MockFixture, gc: garbage_collector.Garbage
     client.remove_image.assert_called_once_with(image=image_id)
 
 
-def test_remove_image_new_image_not_removed(mocker: MockFixture, gc: garbage_collector.GarbageCollector, image: dict[str, str], later_time: datetime.datetime) -> None:
+def test_remove_image_new_image_not_removed(
+    mocker: MockFixture,
+    gc: garbage_collector.GarbageCollector,
+    image: dict[str, str],
+    later_time: datetime.datetime,
+) -> None:
     client = mocker.create_autospec(docker.APIClient)
-    image_id = "abcd"
+    image_id = "sha256:img1abc123def456789012345678"
     image_summary = {"Id": image_id}
     client.inspect_image.return_value = image
 
@@ -339,9 +293,14 @@ def test_remove_image_new_image_not_removed(mocker: MockFixture, gc: garbage_col
     assert not client.remove_image.mock_calls
 
 
-def test_remove_image_with_tags(mocker: MockFixture, gc: garbage_collector.GarbageCollector, image: dict[str, str], now: datetime.datetime) -> None:
+def test_remove_image_with_tags(
+    mocker: MockFixture,
+    gc: garbage_collector.GarbageCollector,
+    image: dict[str, str],
+    now: datetime.datetime,
+) -> None:
     client = mocker.create_autospec(docker.APIClient)
-    image_id = "abcd"
+    image_id = "sha256:img1abc123def456789012345678"
     repo_tags = ["user/one:latest", "user/one:12345"]
     image_summary = {"Id": image_id, "RepoTags": repo_tags}
     client.inspect_image.return_value = image
@@ -353,43 +312,49 @@ def test_remove_image_with_tags(mocker: MockFixture, gc: garbage_collector.Garba
 
 def test_api_call_success(mocker: MockFixture, gc: garbage_collector.GarbageCollector) -> None:
     func = mocker.Mock()
-    container = "abcd"
+    container = "container_abc123def456"
     result = gc._api_call(func, container=container)
-    func.assert_called_once_with(container="abcd")
+    func.assert_called_once_with(container="container_abc123def456")
 
     assert result == func.return_value
 
 
-def test_api_call_with_timeout(mocker: MockFixture, gc: garbage_collector.GarbageCollector) -> None:
+def test_api_call_with_timeout(
+    mocker: MockFixture, gc: garbage_collector.GarbageCollector
+) -> None:
     func = mocker.Mock(side_effect=requests.exceptions.ReadTimeout("msg"), __name__="remove_image")
-    image = "abcd"
+    image = "sha256:img1abc123def456789012345678"
 
     mock_log = mocker.patch.object(gc, "logger", autospec=True)
     gc._api_call(func, image=image)
 
-    func.assert_called_once_with(image="abcd")
-    mock_log.warning.assert_called_once_with("Failed to call remove_image " + "image=abcd msg")
+    func.assert_called_once_with(image="sha256:img1abc123def456789012345678")
+    expected_msg = "Failed to call remove_image " + "image=sha256:img1abc123def456789012345678 msg"
+    mock_log.warning.assert_called_once_with(expected_msg)
 
 
-def test_api_call_with_api_error(mocker: MockFixture, gc: garbage_collector.GarbageCollector) -> None:
+def test_api_call_with_api_error(
+    mocker: MockFixture, gc: garbage_collector.GarbageCollector
+) -> None:
     func = mocker.Mock(
         side_effect=docker.errors.APIError(
             "Error",
             mocker.Mock(status_code=409, reason="Conflict", url="dummy"),
-            explanation="failed"
+            explanation="failed",
         ),
-        __name__="remove_image"
+        __name__="remove_image",
     )
-    image = "abcd"
+    image = "sha256:img1abc123def456789012345678"
 
     mock_log = mocker.patch.object(gc, "logger", autospec=True)
     gc._api_call(func, image=image)
 
-    func.assert_called_once_with(image="abcd")
-    mock_log.warning.assert_called_once_with(
-        "Error calling remove_image image=abcd "
+    func.assert_called_once_with(image="sha256:img1abc123def456789012345678")
+    expected_msg = (
+        "Error calling remove_image image=sha256:img1abc123def456789012345678 "
         '409 Client Error for dummy: Conflict ("failed")'
     )
+    mock_log.warning.assert_called_once_with(expected_msg)
 
 
 def test_get_all_containers(mocker: MockFixture, gc: garbage_collector.GarbageCollector) -> None:
@@ -438,11 +403,11 @@ def test_build_exclude_set(gc: garbage_collector.GarbageCollector) -> None:
         "repo/foo:12345",
         "duplicate:latest",
     ]
-    expected = set([
+    expected = {
         "some_image:latest",
         "repo/foo:12345",
         "duplicate:latest",
-    ])
+    }
 
     exclude_set = gc._build_exclude_set()
     assert exclude_set == expected
@@ -512,7 +477,8 @@ def test_parse_disk_size_invalid() -> None:
 
 
 def test_cleanup_images_by_space_already_free(
-    mocker: MockFixture, gc: garbage_collector.GarbageCollector,
+    mocker: MockFixture,
+    gc: garbage_collector.GarbageCollector,
 ) -> None:
     client = mocker.create_autospec(docker.APIClient)
     usage = DiskUsage(total=100 * 1024**3, used=10 * 1024**3, free=90 * 1024**3)
@@ -577,9 +543,7 @@ def test_cleanup_images_by_space_dry_run(
     client.images.return_value = list(images_by_age)
     client.inspect_image.side_effect = lambda image: {
         "Id": image,
-        "Created": next(
-            img["Created"] for img in images_by_age if img["Id"] == image
-        ),
+        "Created": next(img["Created"] for img in images_by_age if img["Id"] == image),
     }
 
     usage = DiskUsage(total=100 * 1024**3, used=99 * 1024**3, free=1 * 1024**3)
@@ -596,7 +560,8 @@ def test_cleanup_images_by_space_dry_run(
 
 
 def test_cleanup_images_by_space_no_images(
-    mocker: MockFixture, gc: garbage_collector.GarbageCollector,
+    mocker: MockFixture,
+    gc: garbage_collector.GarbageCollector,
 ) -> None:
     client = mocker.create_autospec(docker.APIClient)
     client._version = "1.21"

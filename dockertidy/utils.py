@@ -15,7 +15,7 @@ def dict_intersect(d1: dict[str, Any], d2: dict[str, Any]) -> dict[str, Any]:
 class Singleton(type):
     """Thread-safe singleton metaclass."""
 
-    _instances: dict[Any, Any] = {}
+    _instances: dict[type, Any] = {}
     _lock = threading.Lock()
 
     def __call__(cls, *args: Any, **kwargs: Any) -> Any:

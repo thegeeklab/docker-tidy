@@ -11,6 +11,7 @@
     "dateutil",
     "anyconfig",
     "autostop",
+    "autouse",
     "tzutc",
     "jsonlogger",
     "sysexit",
@@ -22,7 +23,12 @@
     "projectprefix",
     "levelname",
     "levelno",
-    "Mountpoint"
+    "Mountpoint",
+    "capsys",
+    "sha256",
+    "img1",
+    "img2",
+    "singlelog"
   ],
   "ignorePaths": [
     ".woodpecker",

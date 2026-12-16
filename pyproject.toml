@@ -75,7 +75,7 @@ style = "semver"
 vcs = "git"
 
 [tool.pytest.ini_options]
-addopts = "dockertidy --cov=dockertidy --cov-report=xml:coverage.xml --cov-report=term --no-cov-on-fail"
+addopts = "dockertidy --cov=dockertidy --cov-report=xml:coverage.xml --cov-report=term-missing --no-cov-on-fail"
 filterwarnings = [
   "ignore::FutureWarning",
   "ignore::DeprecationWarning",
@@ -95,7 +95,6 @@ exclude = [
   "__pycache__",
   "build",
   "dist",
-  "test",
   "*.pyc",
   "*.egg-info",
   ".cache",
@@ -138,6 +137,9 @@ select = [
   "ERA",
   "RUF",
 ]
+
+[tool.ruff.lint.per-file-ignores]
+"test_*.py" = ["S", "ARG"]
 
 [tool.ruff.lint.flake8-builtins]
 builtins-allowed-modules = ["parser"]
